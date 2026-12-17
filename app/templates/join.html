@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="code-box">
+    <span>Join room</span>
+    <strong class="code">{{ code }}</strong>
+</div>
+<form class="panel" method="post" action="/join">
+    <h2>🚪 Choose a nickname</h2>
+    <input type="hidden" name="code" value="{{ code }}">
+    <input name="name" placeholder="Your name" maxlength="20" required autofocus>
+    <button class="primary">Join</button>
+</form>
+{% endblock %}

@@ -41,3 +41,11 @@ def test_results_hidden_before_reveal(client, game):
     assert '<ul class="results">' not in client.get(room_url).text
     client.post(f"/questions/{game['question']}/reveal", data={"player_id": game["host"]})
     assert '<ul class="results">' in client.get(room_url).text
+
+def test_join_page_and_qr(client, game):
+    page = client.get(f"/rooms/{game['code']}/join")
+    assert page.status_code == 200
+    assert f'name="code" value="{game["code"]}"' in page.text
+    room = client.get(f"/rooms/{game['code']}?player_id={game['player']}").text
+    assert "<svg" in room and "Show QR to join" in room
+    assert client.get("/rooms/ZZZZ/join").status_code == 404

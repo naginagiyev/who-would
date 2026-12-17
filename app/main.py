@@ -1,4 +1,5 @@
 import os
+import segno
 import random
 import string
 import psycopg
@@ -50,6 +51,14 @@ def health():
 def index(request: Request):
     return templates.TemplateResponse(request, "index.html")
 
+@app.get("/rooms/{code}/join")
+def join_page(request: Request, code: str):
+    with psycopg.connect(database_url) as conn:
+        room = conn.execute("SELECT code FROM rooms WHERE code = %s", (code,)).fetchone()
+    if room is None:
+        raise HTTPException(404, "Room not found")
+    return templates.TemplateResponse(request, "join.html", {"code": code})
+
 @app.post("/rooms")
 def create_room(name: str = Form()):
     code = "".join(random.choices(string.ascii_uppercase, k=4))
@@ -93,6 +102,7 @@ def room_page(request: Request, code: str, player_id: int):
         "question": question,
         "voters": voters,
         "results": results,
+        "qr": segno.make(str(request.url_for("join_page", code=code))).svg_inline(omitsize=True),
     }
     return templates.TemplateResponse(request, "room.html", context)
 

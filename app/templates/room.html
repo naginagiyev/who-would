@@ -70,6 +70,13 @@
 </div>
 {% endif %}
 {% endblock %}
+{% block footer %}
+<details class="qr">
+    <summary>📱 Show QR to join</summary>
+    <div class="qr-code">{{ qr|safe }}</div>
+    <p class="muted">Scan to join room {{ code }}</p>
+</details>
+{% endblock %}
 {% block scripts %}
 <script>
     setInterval(async () => {
