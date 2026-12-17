@@ -1,3 +1,5 @@
+# the azurerm provider talks to the Azure API. it logs in with "az login",
+# so no password is stored in this file.
 terraform {
   required_version = ">= 1.9"
 
@@ -14,11 +16,15 @@ provider "azurerm" {
   subscription_id = var.subscription_id
 }
 
+# a separate resource group for this project. "terraform destroy" removes only
+# this group, so other resources in the subscription are never touched.
 resource "azurerm_resource_group" "main" {
   name     = "who-would-rg"
   location = var.location
 }
 
+# a private virtual network and a subnet inside it. the VM gets its private IP
+# from the subnet.
 resource "azurerm_virtual_network" "main" {
   name                = "who-would-vnet"
   location            = azurerm_resource_group.main.location
@@ -33,6 +39,7 @@ resource "azurerm_subnet" "main" {
   address_prefixes     = ["10.0.1.0/24"]
 }
 
+# a static public IP, so the address stays the same when the VM restarts.
 resource "azurerm_public_ip" "main" {
   name                = "who-would-ip"
   location            = azurerm_resource_group.main.location
@@ -41,6 +48,9 @@ resource "azurerm_public_ip" "main" {
   sku                 = "Standard"
 }
 
+# the network security group is the firewall. it has two allow rules: port 80
+# for everyone and port 22 only for the admin IPs. everything else, also the
+# database port 5432, is denied by default.
 resource "azurerm_network_security_group" "main" {
   name                = "who-would-nsg"
   location            = azurerm_resource_group.main.location
@@ -71,11 +81,13 @@ resource "azurerm_network_security_group" "main" {
   }
 }
 
+# this attaches the firewall to the subnet, so it protects the VM.
 resource "azurerm_subnet_network_security_group_association" "main" {
   subnet_id                 = azurerm_subnet.main.id
   network_security_group_id = azurerm_network_security_group.main.id
 }
 
+# the network interface connects the VM to the subnet and the public IP.
 resource "azurerm_network_interface" "main" {
   name                = "who-would-nic"
   location            = azurerm_resource_group.main.location
@@ -89,6 +101,8 @@ resource "azurerm_network_interface" "main" {
   }
 }
 
+# the VM itself: Ubuntu 24.04, SSH key login only, password login disabled.
+# cloud-init installs Docker and Docker Compose on the first boot.
 resource "azurerm_linux_virtual_machine" "main" {
   name                            = "who-would-vm"
   location                        = azurerm_resource_group.main.location
@@ -117,12 +131,16 @@ resource "azurerm_linux_virtual_machine" "main" {
   }
 }
 
+# the deploy identity: a managed identity without a password that the
+# pipeline logs in as.
 resource "azurerm_user_assigned_identity" "deploy" {
   name                = "who-would-deploy"
   location            = azurerm_resource_group.main.location
   resource_group_name = azurerm_resource_group.main.name
 }
 
+# the federated credential trusts only GitHub Actions tokens from the main
+# branch of this repo (OIDC).
 resource "azurerm_federated_identity_credential" "github" {
   name                      = "github-main"
   user_assigned_identity_id = azurerm_user_assigned_identity.deploy.id
@@ -131,6 +149,7 @@ resource "azurerm_federated_identity_credential" "github" {
   audience                  = ["api://AzureADTokenExchange"]
 }
 
+# the role assignment lets the deploy identity manage only this one VM.
 resource "azurerm_role_assignment" "deploy" {
   scope                = azurerm_linux_virtual_machine.main.id
   role_definition_name = "Virtual Machine Contributor"
