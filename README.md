@@ -25,35 +25,7 @@ built, and deployed automatically.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    dev[Developer] -->|git push to main| gha[GitHub Actions]
-
-    subgraph ci[Job build-test]
-        tests[pytest against a PostgreSQL service] --> build[docker build linux/amd64]
-    end
-
-    gha --> tests
-    build -->|push :commit-sha and :latest| ghcr[(GHCR image registry)]
-
-    subgraph azure[Azure, austriaeast, created by Terraform]
-        nsg{{NSG firewall: 80 for all, 22 for 2 IPs}}
-        identity[Managed identity who-would-deploy]
-        subgraph vm[VM who-would-vm, Ubuntu 24.04 + Docker]
-            web[web container: FastAPI on 8000]
-            db[(db container: PostgreSQL 17)]
-            volume[(named volume db-data)]
-        end
-    end
-
-    gha -->|job deploy: OIDC login, no password| identity
-    identity -->|az vm run-command| vm
-    ghcr -->|docker compose pull web| web
-    players[Players] -->|HTTP port 80| nsg --> web
-    web -->|db:5432 on a private Docker network| db
-    db --> volume
-    terraform[Terraform in infra/] -.->|terraform apply| azure
-```
+![Who Would architecture](evidence/architecture.svg)
 
 | Part | What it is |
 |---|---|
@@ -328,6 +300,7 @@ terraform -chdir=infra destroy
 
 | File | What it shows |
 |---|---|
+| [evidence/architecture.svg](evidence/architecture.svg) | The architecture diagram above |
 | [evidence/terraform-apply.txt](evidence/terraform-apply.txt) | The first `terraform apply`: 8 resources created, public IP output (subscription ID removed) |
 | [evidence/azure-resources.png](evidence/azure-resources.png) | The resource group in the Azure portal |
 | [evidence/pipeline-run.png](evidence/pipeline-run.png) | A green pipeline run with both jobs, `build-test` and `deploy` |
