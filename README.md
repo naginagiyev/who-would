@@ -26,6 +26,8 @@ built, and deployed automatically.
 
 ## Architecture
 
+![Who Would architecture](evidence/architecture.svg)
+
 | Part | What it is |
 |---|---|
 | Web app | Python 3.12, FastAPI, server-rendered Jinja2 pages, psycopg. The room page updates itself every 2 seconds. |
