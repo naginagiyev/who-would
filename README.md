@@ -2,7 +2,9 @@
 
 A party voting game, deployed to an Azure VM with Terraform, Docker Compose, and GitHub Actions.
 
-**Live:** http://68.210.36.252
+**Status:** this was a course project. The Azure deployment was deleted after the demo in
+December 2026, so there is no live site. The deploy workflow is disabled: enable it in the
+**Actions** tab after you set up your own infrastructure.
 
 A host creates a room, friends join with a 4-letter code, the host asks a "Who would...?" question,
 everyone votes for another player, and the host reveals the results. Every push to `main` is tested,
@@ -20,12 +22,9 @@ built, and deployed automatically.
 - [Run and test locally](#run-and-test-locally)
 - [Security](#security)
 - [Cost and how to stop or delete](#cost-and-how-to-stop-or-delete)
-- [Evidence](#evidence)
 - [Known limitations](#known-limitations)
 
 ## Architecture
-
-![Who Would architecture](evidence/architecture.svg)
 
 | Part | What it is |
 |---|---|
@@ -56,7 +55,6 @@ created by the app at startup from `app/schema.sql`.
 app/                    FastAPI app, schema.sql, Jinja2 templates, tests/
 infra/                  Terraform: main.tf, variables.tf, outputs.tf, cloud-init.yaml
 .github/workflows/      deploy.yml: the CI/CD pipeline
-evidence/               Proof of provisioning and a pipeline run
 Dockerfile              Image for the web app (built with uv)
 compose.yaml            web + db services and the db-data volume
 pyproject.toml, uv.lock Python dependencies (exact versions locked)
@@ -181,11 +179,11 @@ A failed test means no image and no deploy. Results and logs are in the **Action
 
 ## How to verify
 
-1. Open `http://<public_ip>` (here: http://68.210.36.252), create a room, join it from a second
+1. Open `http://<public_ip>`, create a room, join it from a second
    tab or phone, ask a question, vote, and reveal.
 2. Health check:
    ```
-   curl http://68.210.36.252/health
+   curl http://<public_ip>/health
    ```
    Expected: `{"status":"ok"}`
 3. **Data survives a redeploy:** with a room open, change something visible (for example the
@@ -198,8 +196,8 @@ A failed test means no image and no deploy. Results and logs are in the **Action
    `who-would-web-1` shows `ghcr.io/OWNER/REPO:<sha of the latest commit>`.
 5. **The database is not reachable from the internet:**
    ```
-   Test-NetConnection 68.210.36.252 -Port 5432    # Windows: TcpTestSucceeded False
-   nc -vz -w 5 68.210.36.252 5432                 # Linux/macOS: times out
+   Test-NetConnection <public_ip> -Port 5432    # Windows: TcpTestSucceeded False
+   nc -vz -w 5 <public_ip> 5432                 # Linux/macOS: times out
    ```
    Port 80 answers; port 5432 times out, because the NSG has no rule for it and nothing on the VM
    listens on it (`sudo ss -tlnp` shows only 22 and 80).
@@ -295,19 +293,6 @@ Delete everything, including all data (cost goes to $0):
 ```
 terraform -chdir=infra destroy
 ```
-
-## Evidence
-
-| File | What it shows |
-|---|---|
-| [evidence/architecture.svg](evidence/architecture.svg) | The architecture diagram above |
-| [evidence/terraform-apply.txt](evidence/terraform-apply.txt) | The first `terraform apply`: 8 resources created, public IP output (subscription ID removed) |
-| [evidence/azure-resources.png](evidence/azure-resources.png) | The resource group in the Azure portal |
-| [evidence/pipeline-run.png](evidence/pipeline-run.png) | A green pipeline run with both jobs, `build-test` and `deploy` |
-
-The deploy identity (3 more resources) was added later with a second `terraform apply`. The
-Actions tab shows every pipeline run, including a deliberately failed one: commit `7bd5ee8` broke
-`/health`, the tests failed, and no image was published for it.
 
 ## Known limitations
 
